@@ -1681,6 +1681,49 @@ input[type="range"].range,
   }
 }
 
+/* form submits directly; the delivery service redirects back with ?sent=REFERENCE */
+
+.hero-note {
+  margin-top: 16px;
+  font-size: 14.5px;
+  color: var(--gold-300);
+  letter-spacing: 0.02em;
+}
+
+.form-notice {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--gold-300);
+}
+
+.form-section > .section-hint {
+  margin: -10px 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-width: 60ch;
+}
+
+.direct-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-400);
+  margin-bottom: 10px;
+}
+
+/* spam trap: hidden from people, filled by bots */
+.hp-field {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 /* ---------- footer ---------- */
 
 .site-footer {

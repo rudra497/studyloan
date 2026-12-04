@@ -6,9 +6,10 @@
 
 const CONFIG = {
   emails: {
-    apply: 'apply@studyloan.online',
     hello: 'hello@studyloan.online',
   },
+  /* Where delivered applications land (the form posts to the delivery service, which emails this inbox). */
+  inbox: 'jobayerahmed5454@gmail.com',
   amount: {
     min: 1000,
     max: 3000,
@@ -369,64 +370,6 @@ function makeReference(date = new Date()) {
   return 'SL-' + yy + mm + '-' + pick(4);
 }
 
-function buildApplicationMailto(data) {
-  const contactLines =
-    data.contactWho === 'Me'
-      ? ['Contact: Myself (' + data.name + ')']
-      : [
-          'Contact: ' + data.contactWho,
-          'Their full name: ' + data.contactName,
-          'Their WhatsApp number: ' + data.contactWhatsapp,
-          'Their ID: ' + data.contactIdType + ' ' + data.contactIdNumber,
-        ];
-  const adviserLines =
-    data.adviser === 'Yes'
-      ? [
-          'Applying through an adviser: Yes',
-          "Adviser's name: " + data.adviserName,
-          "Adviser's WhatsApp number: " + data.adviserWhatsapp,
-          "Adviser's ID: " + data.adviserIdType + ' ' + data.adviserIdNumber,
-        ]
-      : ['Applying through an adviser: No'];
-  const lines = [
-    'StudyLoan application ' + data.reference,
-    'Sent: ' + data.sentAt,
-    '',
-    'ABOUT YOU',
-    'Full name: ' + data.name,
-    'Email: ' + data.email,
-    'WhatsApp number: ' + data.whatsapp,
-    'ID type: ' + data.idType,
-    'ID number: ' + data.idNumber,
-    '',
-    'WHO WE SHOULD CONTACT',
-    ...contactLines,
-    '',
-    'COURSE',
-    'Course: ' + data.course,
-    'University or institution: ' + data.university,
-    'Country of study: ' + data.country,
-    'Intake: ' + data.intake,
-    'Fee type: ' + data.feeType,
-    'Amount: ' + gbpWhole.format(data.amount),
-    '',
-    'ADVISER',
-    ...adviserLines,
-  ];
-  if (data.message) lines.push('', 'MESSAGE', data.message);
-  lines.push('', 'Sent from studyloan.online');
-  const subject = 'StudyLoan application ' + data.reference + ' — ' + data.name;
-  return {
-    reference: data.reference,
-    subject,
-    body: lines.join('\n'),
-    mailto:
-      'mailto:' + CONFIG.emails.apply +
-      '?subject=' + encodeURIComponent(subject) +
-      '&body=' + encodeURIComponent(lines.join('\n')),
-  };
-}
-
 function initForm() {
   const form = document.getElementById('apply-form');
   if (!form) return;
@@ -462,21 +405,15 @@ function initForm() {
     const el = form.querySelector('input[name="' + name + '"]:checked');
     return el ? el.value : '';
   };
-  const contactNotMe = () => checked('contact-who') !== 'Me';
-  const adviserYes = () => checked('adviser') === 'Yes';
+  const contactNotMe = () => checked('Who we should contact') !== 'Me';
 
   /* Rows that only apply when the answer above them asks for them */
   const syncRows = () => {
     form.querySelectorAll('[data-contact-extra]').forEach((el) => {
       el.hidden = !contactNotMe();
     });
-    form.querySelectorAll('[data-adviser-extra]').forEach((el) => {
-      el.hidden = !adviserYes();
-    });
   };
-  radios('contact-who')
-    .concat(radios('adviser'))
-    .forEach((r) => r.addEventListener('change', syncRows));
+  radios('Who we should contact').forEach((r) => r.addEventListener('change', syncRows));
   syncRows();
 
   const rules = [
@@ -493,10 +430,10 @@ function initForm() {
     { input: 'f-university', error: 'e-university', test: notBlank },
     { input: 'f-intake', error: 'e-intake', test: (v) => v !== '' },
     { input: 'f-country', error: 'e-country', test: notBlank },
-    { input: 'f-adviser-name', error: 'e-adviser-name', test: notBlank, when: adviserYes },
-    { input: 'f-adviser-whatsapp', error: 'e-adviser-whatsapp', test: isPhone, when: adviserYes },
-    { input: 'f-adviser-idtype', error: 'e-adviser-idtype', test: (v) => v !== '', when: adviserYes },
-    { input: 'f-adviser-id', error: 'e-adviser-id', test: notBlank, when: adviserYes },
+    { input: 'f-adviser-name', error: 'e-adviser-name', test: notBlank },
+    { input: 'f-adviser-whatsapp', error: 'e-adviser-whatsapp', test: isPhone },
+    { input: 'f-adviser-idtype', error: 'e-adviser-idtype', test: (v) => v !== '' },
+    { input: 'f-adviser-id', error: 'e-adviser-id', test: notBlank },
   ];
 
   const setInvalid = (inputEl, errEl, invalid) => {
@@ -514,6 +451,17 @@ function initForm() {
     if ($('f-consent').checked) setInvalid($('f-consent'), $('e-consent'), false);
   });
 
+  /* After the delivery service redirects back with ?sent=REFERENCE, show the confirmation. */
+  const sent = new URLSearchParams(window.location.search).get('sent');
+  if (sent && /^SL-\d{4}-[A-HJ-KM-NP-Z2-9]{4}$/.test(sent)) {
+    $('confirm-ref').textContent = sent;
+    const confirm = $('form-confirm');
+    confirm.hidden = false;
+    confirm.focus();
+    confirm.scrollIntoView({ block: 'center' });
+    history.replaceState(null, '', window.location.pathname);
+  }
+
   form.addEventListener('submit', (e) => {
     e.preventDefault();
 
@@ -530,7 +478,7 @@ function initForm() {
       mark(inputEl, errEl, active && !r.test(inputEl.value));
     });
 
-    mark($('fee-ihs'), $('e-fee'), !checked('fee-type'));
+    mark($('fee-ihs'), $('e-fee'), !checked('Fee type'));
     mark($('f-consent'), $('e-consent'), !$('f-consent').checked);
 
     if (firstInvalid) {
@@ -538,47 +486,19 @@ function initForm() {
       return;
     }
 
-    const now = new Date();
-    const data = {
-      reference: makeReference(now),
-      sentAt:
-        now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
-        ', ' +
-        now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-      name: $('f-name').value.trim(),
-      email: $('f-email').value.trim(),
-      whatsapp: phoneDigits($('f-whatsapp').value),
-      idType: $('f-idtype').value,
-      idNumber: $('f-id').value.trim(),
-      contactWho: checked('contact-who'),
-      contactName: $('f-contact-name').value.trim(),
-      contactWhatsapp: phoneDigits($('f-contact-whatsapp').value),
-      contactIdType: $('f-contact-idtype').value,
-      contactIdNumber: $('f-contact-id').value.trim(),
-      course: $('f-course').value.trim(),
-      university: $('f-university').value.trim(),
-      country: $('f-country').value.trim(),
-      intake: $('f-intake').value,
-      feeType: checked('fee-type'),
-      amount: Number($('f-amount').value),
-      adviser: checked('adviser'),
-      adviserName: $('f-adviser-name').value.trim(),
-      adviserId: $('f-adviser-id').value.trim(),
-      adviserWhatsapp: phoneDigits($('f-adviser-whatsapp').value),
-      adviserIdType: $('f-adviser-idtype').value,
-      adviserIdNumber: $('f-adviser-id').value.trim(),
-      message: $('f-message').value.trim(),
-    };
+    /* Spam trap: only bots fill the hidden field. */
+    if (form.querySelector('[name="_honey"]').value) {
+      window.location.href = window.location.pathname;
+      return;
+    }
 
-    const application = buildApplicationMailto(data);
-    window.location.href = application.mailto;
-
-    $('confirm-ref').textContent = application.reference;
-    $('confirm-text').value =
-      'To: ' + CONFIG.emails.apply + '\nSubject: ' + application.subject + '\n\n' + application.body;
-    const confirm = $('form-confirm');
-    confirm.hidden = false;
-    confirm.focus();
+    const reference = makeReference();
+    $('h-subject').value = 'StudyLoan application ' + reference + ' — ' + $('f-name').value.trim();
+    $('h-next').value = window.location.origin + window.location.pathname + '?sent=' + reference;
+    $('h-autoresponse').value =
+      'Thank you for your application to StudyLoan. Your reference is ' + reference +
+      '. We will contact the person you named.';
+    form.submit();
   });
 }
 
@@ -634,4 +554,4 @@ initForm();
 initHero();
 
 /* test hook used by the QA script to verify the composed email without navigating */
-window.StudyLoanTest = { CONFIG, buildApplicationMailto, upcomingIntakes };
+window.StudyLoanTest = { CONFIG, makeReference, upcomingIntakes };
