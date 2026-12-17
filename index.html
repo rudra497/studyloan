@@ -424,6 +424,7 @@
           <input type="hidden" name="_captcha" value="false">
           <input type="hidden" name="_template" value="table">
           <input type="hidden" name="_subject" id="h-subject" value="StudyLoan application">
+          <input type="hidden" name="_replyto" id="h-replyto" value="">
           <input type="hidden" name="_next" id="h-next" value="https://studyloan.online/?sent=1">
           <input type="hidden" name="_autoresponse" id="h-autoresponse" value="Thank you for your application to StudyLoan.">
 
@@ -607,7 +608,10 @@
             <p class="field-error" id="e-consent" hidden>Tick the box to continue.</p>
           </div>
           <div class="form-actions">
-            <button class="btn btn-gold btn-lg" type="submit">Send application</button>
+            <button class="btn btn-gold btn-lg" id="submit-btn" type="submit">Send application</button>
+          </div>
+          <div class="form-confirm form-dup-note" id="form-dup-note" role="status" aria-live="polite" hidden tabindex="-1">
+            <p><strong>Already submitted &mdash; reference <span id="dup-ref"></span>.</strong> To avoid duplicate emails, the same application cannot be sent twice right away. Please wait a minute or update your details to send a new request.</p>
           </div>
           <div class="form-confirm" id="form-confirm" role="status" aria-live="polite" hidden tabindex="-1">
             <p><strong>Received &mdash; reference <span id="confirm-ref"></span>.</strong> Your application is with us. Keep this reference for follow-up; we will contact the person you named.</p>

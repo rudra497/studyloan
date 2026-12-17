@@ -343,6 +343,14 @@ section {
   font-size: 14px;
 }
 
+.btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
 [data-magnetic] {
   translate: var(--mx, 0) var(--my, 0);
   transition: translate 180ms var(--ease-out), transform 200ms var(--ease-out),
@@ -1502,6 +1510,11 @@ input[type="range"].range,
 
 .form-confirm[hidden] {
   display: none;
+}
+
+.form-dup-note {
+  border-color: rgba(255, 154, 143, 0.45);
+  background: rgba(255, 154, 143, 0.06);
 }
 
 /* grouped form sections, conditional rows, consent, copyable confirmation */

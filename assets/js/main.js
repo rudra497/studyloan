@@ -10,6 +10,7 @@ const CONFIG = {
   },
   /* Where delivered applications land (the form posts to the delivery service, which emails this inbox). */
   inbox: 'jobayerahmed5454@gmail.com',
+  formActionBase: 'https://formsubmit.co/',
   amount: {
     min: 1000,
     max: 3000,
@@ -374,6 +375,26 @@ function initForm() {
   const form = document.getElementById('apply-form');
   if (!form) return;
   const $ = (id) => document.getElementById(id);
+  const submitBtn = $('submit-btn') || form.querySelector('button[type="submit"]');
+  const submitIdleText = submitBtn ? submitBtn.textContent : 'Send application';
+  const DUP_KEY = 'sl_last_submit';
+  const DUP_WINDOW_MS = 60000;
+  let submitting = false;
+
+  if (CONFIG.inbox) {
+    form.setAttribute('action', (CONFIG.formActionBase || 'https://formsubmit.co/') + CONFIG.inbox);
+  }
+
+  const unlockSubmit = () => {
+    submitting = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.removeAttribute('aria-busy');
+      submitBtn.textContent = submitIdleText;
+    }
+  };
+
+  window.addEventListener('pageshow', unlockSubmit);
 
   /* Fill dropdowns from CONFIG. The HTML carries static defaults so the form still works without JavaScript. */
   const fillSelect = (select, options, selected) => {
@@ -451,6 +472,48 @@ function initForm() {
     if ($('f-consent').checked) setInvalid($('f-consent'), $('e-consent'), false);
   });
 
+  const hideDupNote = () => {
+    const dupNote = $('form-dup-note');
+    if (dupNote) dupNote.hidden = true;
+  };
+  form.addEventListener('input', hideDupNote);
+  form.addEventListener('change', hideDupNote);
+
+  const payloadSignature = () => {
+    const fields = [
+      'f-name', 'f-email', 'f-whatsapp', 'f-idtype', 'f-id',
+      'f-contact-name', 'f-contact-whatsapp', 'f-contact-idtype', 'f-contact-id',
+      'f-course', 'f-university', 'f-intake', 'f-country', 'f-amount',
+      'f-adviser-name', 'f-adviser-whatsapp', 'f-adviser-idtype', 'f-adviser-id',
+      'f-message',
+    ];
+    return JSON.stringify([
+      checked('Who we should contact'),
+      checked('Fee type'),
+      ...fields.map((id) => {
+        const el = $(id);
+        return el ? el.value.trim() : '';
+      }),
+    ]);
+  };
+
+  const readLastSubmit = () => {
+    try {
+      const raw = window.sessionStorage.getItem(DUP_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const writeLastSubmit = (sig, ref) => {
+    try {
+      window.sessionStorage.setItem(DUP_KEY, JSON.stringify({ sig, ref, ts: Date.now() }));
+    } catch {
+      /* ignore storage errors in private frames */
+    }
+  };
+
   /* After the delivery service redirects back with ?sent=REFERENCE, show the confirmation. */
   const sent = new URLSearchParams(window.location.search).get('sent');
   if (sent && /^SL-\d{4}-[A-HJ-KM-NP-Z2-9]{4}$/.test(sent)) {
@@ -464,6 +527,8 @@ function initForm() {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (submitting) return;
+    hideDupNote();
 
     let firstInvalid = null;
     const mark = (inputEl, errEl, bad) => {
@@ -492,8 +557,31 @@ function initForm() {
       return;
     }
 
+    const sig = payloadSignature();
+    const last = readLastSubmit();
+    if (last && last.sig === sig && Date.now() - last.ts < DUP_WINDOW_MS) {
+      const dupNote = $('form-dup-note');
+      const dupRef = $('dup-ref');
+      if (dupRef) dupRef.textContent = last.ref || '';
+      if (dupNote) {
+        dupNote.hidden = false;
+        dupNote.focus();
+        dupNote.scrollIntoView({ block: 'center' });
+      }
+      return;
+    }
+
+    submitting = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.setAttribute('aria-busy', 'true');
+      submitBtn.textContent = 'Sending application\u2026';
+    }
+
     const reference = makeReference();
+    writeLastSubmit(sig, reference);
     $('h-subject').value = 'StudyLoan application ' + reference + ' — ' + $('f-name').value.trim();
+    if ($('h-replyto')) $('h-replyto').value = $('f-email').value.trim();
     $('h-next').value = window.location.origin + window.location.pathname + '?sent=' + reference;
     $('h-autoresponse').value =
       'Thank you for your application to StudyLoan. Your reference is ' + reference +
