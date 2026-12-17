@@ -8,9 +8,10 @@ const CONFIG = {
   emails: {
     hello: 'hello@studyloan.online',
   },
-  /* Where delivered applications land (the form posts to the delivery service, which emails this inbox). */
+  /* Where delivered applications land (Web3Forms access key below is linked to jobayerahmed5454@gmail.com). */
   inbox: 'jobayerahmed5454@gmail.com',
-  formActionBase: 'https://formsubmit.co/',
+  formEndpoint: 'https://api.web3forms.com/submit',
+  web3formsAccessKey: 'dac7f6ea-e4b0-4689-b191-0ec61aba2482',
   amount: {
     min: 1000,
     max: 3000,
@@ -381,8 +382,11 @@ function initForm() {
   const DUP_WINDOW_MS = 60000;
   let submitting = false;
 
-  if (CONFIG.inbox) {
-    form.setAttribute('action', (CONFIG.formActionBase || 'https://formsubmit.co/') + CONFIG.inbox);
+  if (CONFIG.formEndpoint) {
+    form.setAttribute('action', CONFIG.formEndpoint);
+  }
+  if ($('h-access-key') && CONFIG.web3formsAccessKey) {
+    $('h-access-key').value = CONFIG.web3formsAccessKey;
   }
 
   const unlockSubmit = () => {
@@ -472,12 +476,14 @@ function initForm() {
     if ($('f-consent').checked) setInvalid($('f-consent'), $('e-consent'), false);
   });
 
-  const hideDupNote = () => {
+  const hideStatusBoxes = () => {
     const dupNote = $('form-dup-note');
+    const errBox = $('form-error');
     if (dupNote) dupNote.hidden = true;
+    if (errBox) errBox.hidden = true;
   };
-  form.addEventListener('input', hideDupNote);
-  form.addEventListener('change', hideDupNote);
+  form.addEventListener('input', hideStatusBoxes);
+  form.addEventListener('change', hideStatusBoxes);
 
   const payloadSignature = () => {
     const fields = [
@@ -525,10 +531,11 @@ function initForm() {
     history.replaceState(null, '', window.location.pathname);
   }
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submitting) return;
-    hideDupNote();
+    hideStatusBoxes();
+    if ($('form-confirm')) $('form-confirm').hidden = true;
 
     let firstInvalid = null;
     const mark = (inputEl, errEl, bad) => {
@@ -551,9 +558,11 @@ function initForm() {
       return;
     }
 
-    /* Spam trap: only bots fill the hidden field. */
-    if (form.querySelector('[name="_honey"]').value) {
-      window.location.href = window.location.pathname;
+    /* Spam trap: only bots check the hidden botcheck field. */
+    const bot = form.querySelector('[name="botcheck"]');
+    if (bot && bot.checked) {
+      form.reset();
+      syncRows();
       return;
     }
 
@@ -579,14 +588,79 @@ function initForm() {
     }
 
     const reference = makeReference();
-    writeLastSubmit(sig, reference);
-    $('h-subject').value = 'StudyLoan application ' + reference + ' — ' + $('f-name').value.trim();
-    if ($('h-replyto')) $('h-replyto').value = $('f-email').value.trim();
-    $('h-next').value = window.location.origin + window.location.pathname + '?sent=' + reference;
-    $('h-autoresponse').value =
-      'Thank you for your application to StudyLoan. Your reference is ' + reference +
-      '. We will contact the person you named.';
-    form.submit();
+    const applicantName = $('f-name').value.trim();
+    const applicantEmail = $('f-email').value.trim();
+    const payload = {
+      access_key: CONFIG.web3formsAccessKey,
+      subject: 'StudyLoan application ' + reference + ' — ' + applicantName,
+      from_name: 'StudyLoan',
+      replyto: applicantEmail,
+      botcheck: false,
+      Reference: reference,
+      'Full name': applicantName,
+      email: applicantEmail,
+      'WhatsApp number': $('f-whatsapp').value.trim(),
+      'ID type': $('f-idtype').value,
+      'ID number': $('f-id').value.trim(),
+      'Who we should contact': checked('Who we should contact'),
+    };
+    if (contactNotMe()) {
+      payload['Contact person'] = $('f-contact-name').value.trim();
+      payload["Contact person's WhatsApp"] = $('f-contact-whatsapp').value.trim();
+      payload["Contact person's ID type"] = $('f-contact-idtype').value;
+      payload["Contact person's ID number"] = $('f-contact-id').value.trim();
+    }
+    payload['Course'] = $('f-course').value.trim();
+    payload['University or institution'] = $('f-university').value.trim();
+    payload['Intake'] = $('f-intake').value;
+    payload['Country of study'] = $('f-country').value.trim();
+    payload['Fee type'] = checked('Fee type');
+    payload['Amount'] = $('f-amount').value;
+    payload["Agent's name"] = $('f-adviser-name').value.trim();
+    payload["Agent's WhatsApp number"] = $('f-adviser-whatsapp').value.trim();
+    payload["Agent's ID type"] = $('f-adviser-idtype').value;
+    payload["Agent's ID number"] = $('f-adviser-id').value.trim();
+    const message = $('f-message').value.trim();
+    if (message) payload['Message'] = message;
+    payload['Consent'] = 'yes';
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 25000) : 0;
+
+    try {
+      const res = await fetch(CONFIG.formEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.success !== true) {
+        throw new Error((data && data.message) || 'Submission failed');
+      }
+
+      writeLastSubmit(sig, reference);
+      form.reset();
+      syncRows();
+      $('confirm-ref').textContent = reference;
+      const confirm = $('form-confirm');
+      confirm.hidden = false;
+      confirm.focus();
+      confirm.scrollIntoView({ block: 'center' });
+    } catch {
+      const errBox = $('form-error');
+      if (errBox) {
+        errBox.hidden = false;
+        errBox.focus();
+        errBox.scrollIntoView({ block: 'center' });
+      }
+    } finally {
+      clearTimeout(timer);
+      unlockSubmit();
+    }
   });
 }
 

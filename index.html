@@ -417,16 +417,15 @@
             </li>
           </ol>
         </div>
-        <form class="apply-form" id="apply-form" action="https://formsubmit.co/jobayerahmed5454@gmail.com" method="POST" novalidate data-reveal>
+        <form class="apply-form" id="apply-form" action="https://api.web3forms.com/submit" method="POST" novalidate data-reveal>
           <p class="form-intro">About three minutes. Items marked <span class="req" aria-hidden="true">*</span> are needed.</p>
           <p class="form-notice">Applications are first come, first served.</p>
-          <input type="text" name="_honey" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <input type="hidden" name="_captcha" value="false">
-          <input type="hidden" name="_template" value="table">
-          <input type="hidden" name="_subject" id="h-subject" value="StudyLoan application">
-          <input type="hidden" name="_replyto" id="h-replyto" value="">
-          <input type="hidden" name="_next" id="h-next" value="https://studyloan.online/?sent=1">
-          <input type="hidden" name="_autoresponse" id="h-autoresponse" value="Thank you for your application to StudyLoan.">
+          <input type="checkbox" name="botcheck" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <input type="hidden" name="access_key" id="h-access-key" value="dac7f6ea-e4b0-4689-b191-0ec61aba2482">
+          <input type="hidden" name="subject" id="h-subject" value="StudyLoan application">
+          <input type="hidden" name="from_name" id="h-from-name" value="StudyLoan">
+          <input type="hidden" name="replyto" id="h-replyto" value="">
+          <input type="hidden" name="redirect" id="h-next" value="https://studyloan.online/?sent=1">
 
           <fieldset class="form-section">
             <legend>About you</legend>
@@ -612,6 +611,9 @@
           </div>
           <div class="form-confirm form-dup-note" id="form-dup-note" role="status" aria-live="polite" hidden tabindex="-1">
             <p><strong>Already submitted &mdash; reference <span id="dup-ref"></span>.</strong> To avoid duplicate emails, the same application cannot be sent twice right away. Please wait a minute or update your details to send a new request.</p>
+          </div>
+          <div class="form-confirm form-dup-note" id="form-error" role="alert" hidden tabindex="-1">
+            <p><strong>Could not send right now.</strong> <span id="form-error-text">Please try again in a moment, or email <a class="text-link" href="mailto:hello@studyloan.online">hello@studyloan.online</a>.</span></p>
           </div>
           <div class="form-confirm" id="form-confirm" role="status" aria-live="polite" hidden tabindex="-1">
             <p><strong>Received &mdash; reference <span id="confirm-ref"></span>.</strong> Your application is with us. Keep this reference for follow-up; we will contact the person you named.</p>
